@@ -2,6 +2,8 @@ import jscad from "@jscad/modeling"
 import type { JscadOperation, MaterialOptions } from "jscad-planner"
 import { executeJscadOperations } from "jscad-planner"
 import { Buffer } from "node:buffer"
+import { parseHexColor } from "./parseHexColor"
+import { parseRgbColor } from "./parseRgbColor"
 
 export type { JscadOperation }
 
@@ -114,54 +116,6 @@ const parseColorArray = (value: unknown): ColorTuple | undefined => {
   const b = normalizeColorChannel(Number(value[2]))
   if ([r, g, b].some((channel) => !Number.isFinite(channel))) return undefined
   return [r, g, b]
-}
-
-const parseHexColor = (value: string): ColorTuple | undefined => {
-  const hex = value.slice(1)
-  const isShort = hex.length === 3
-  const isLong = hex.length === 6 || hex.length === 8
-  if (!isShort && !isLong) return undefined
-
-  const expand = (component: string) =>
-    isShort ? component + component : component
-  const components = [0, 1, 2].map((index) => {
-    const start = index * (isShort ? 1 : 2)
-    const part = expand(hex.slice(start, start + (isShort ? 1 : 2)))
-    const parsed = parseInt(part, 16)
-    if (Number.isNaN(parsed)) return undefined
-    return normalizeColorChannel(parsed)
-  })
-
-  if (components.some((channel) => channel === undefined)) return undefined
-  return components as ColorTuple
-}
-
-const parseRgbColor = (value: string): ColorTuple | undefined => {
-  const match = value.match(/^rgba?\(([^)]+)\)$/i)
-  if (!match) return undefined
-  const partsSource = match[1]
-  if (!partsSource) return undefined
-
-  const parts = partsSource
-    .split(",")
-    .map((part) => part.trim())
-    .filter(Boolean)
-  if (parts.length < 3) return undefined
-
-  const toChannel = (part: string): number | undefined => {
-    if (part.endsWith("%")) {
-      const percent = Number(part.slice(0, -1))
-      if (!Number.isFinite(percent)) return undefined
-      return Math.min(Math.max(percent / 100, 0), 1)
-    }
-    const numeric = Number(part)
-    if (!Number.isFinite(numeric)) return undefined
-    return normalizeColorChannel(numeric)
-  }
-
-  const channels = parts.slice(0, 3).map(toChannel)
-  if (channels.some((channel) => channel === undefined)) return undefined
-  return channels as ColorTuple
 }
 
 const namedColors: Record<string, string> = {
