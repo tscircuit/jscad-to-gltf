@@ -246,6 +246,15 @@ const extractVertexColor = (
   return defaultColor
 }
 
+const isMirroringTransform = (matrix?: number[]): boolean => {
+  if (!Array.isArray(matrix) || matrix.length !== 16) return false
+  const det =
+    matrix[0]! * (matrix[5]! * matrix[10]! - matrix[6]! * matrix[9]!) -
+    matrix[4]! * (matrix[1]! * matrix[10]! - matrix[2]! * matrix[9]!) +
+    matrix[8]! * (matrix[1]! * matrix[6]! - matrix[2]! * matrix[5]!)
+  return det < 0
+}
+
 const applyTransform = (vector: Vec3, matrix?: number[]): Vec3 => {
   if (!Array.isArray(matrix) || matrix.length !== 16) return vector
   const m = matrix as number[]
@@ -310,6 +319,8 @@ const convertPolygonGeometry = (
     ? toColorTuple(csg.color, [1, 1, 1])
     : [1, 1, 1]
 
+  const flipWinding = isMirroringTransform(csg.transforms)
+
   for (const polygon of csg.polygons) {
     if (!polygon?.vertices || polygon.vertices.length < 3) continue
 
@@ -322,6 +333,11 @@ const convertPolygonGeometry = (
     const vertexColors = polygon.vertices.map((vertex: any) =>
       extractVertexColor(vertex, defaultColor),
     )
+
+    if (flipWinding) {
+      transformedVertices.reverse()
+      vertexColors.reverse()
+    }
 
     for (let i = 1; i < transformedVertices.length - 1; i++) {
       const a = transformedVertices[0]!
